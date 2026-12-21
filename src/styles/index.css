@@ -1,0 +1,137 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    color-scheme: light;
+    --ms-bg: #f4f3ef;
+    --ms-surface: #ffffff;
+    --ms-surface-subtle: #efeee9;
+    --ms-surface-elevated: rgba(252, 251, 248, 0.86);
+    --ms-border: rgba(24, 24, 27, 0.085);
+    --ms-border-strong: rgba(24, 24, 27, 0.15);
+    --ms-text: #17171a;
+    --ms-text-muted: #5d5e66;
+    --ms-dot: rgba(24, 24, 27, 0.075);
+    --ms-primary: #18181b;
+    --ms-primary-hover: #2c2c31;
+    --ms-primary-text: #fafafa;
+    --ms-accent: #2563eb;
+    --ms-accent-soft: rgba(37, 99, 235, 0.1);
+    --ms-ring: #2563eb;
+    --ms-danger: #c81e1e;
+    --ms-scroll-track: transparent;
+    --ms-scroll-thumb: rgba(24, 24, 27, 0.24);
+    accent-color: var(--ms-accent);
+  }
+
+  .dark {
+    color-scheme: dark;
+    --ms-bg: #101012;
+    --ms-surface: #18181c;
+    --ms-surface-subtle: #1f1f25;
+    --ms-surface-elevated: rgba(20, 20, 24, 0.86);
+    --ms-border: rgba(255, 255, 255, 0.085);
+    --ms-border-strong: rgba(255, 255, 255, 0.15);
+    --ms-text: #ededeb;
+    --ms-text-muted: #9a9ba3;
+    --ms-dot: rgba(255, 255, 255, 0.065);
+    --ms-primary: #f1f0ec;
+    --ms-primary-hover: #dedcd5;
+    --ms-primary-text: #121215;
+    --ms-accent: #60a5fa;
+    --ms-accent-soft: rgba(96, 165, 250, 0.14);
+    --ms-ring: #60a5fa;
+    --ms-danger: #f87171;
+    --ms-scroll-track: transparent;
+    --ms-scroll-thumb: rgba(255, 255, 255, 0.24);
+    accent-color: var(--ms-accent);
+  }
+
+  html,
+  body,
+  #root {
+    height: 100%;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    background-color: var(--ms-bg);
+    color: var(--ms-text);
+    font-family:
+      'Inter',
+      'Geist',
+      'SF Pro Text',
+      system-ui,
+      -apple-system,
+      BlinkMacSystemFont,
+      'Segoe UI',
+      Roboto,
+      Ubuntu,
+      Cantarell,
+      sans-serif;
+    font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    scrollbar-color: var(--ms-scroll-thumb) var(--ms-scroll-track);
+  }
+
+  ::selection {
+    background-color: color-mix(in oklab, var(--ms-accent) 24%, transparent);
+    color: inherit;
+  }
+
+  :where(a, button, input, select, textarea, [tabindex]):focus-visible {
+    outline: 2px solid var(--ms-ring);
+    outline-offset: 2px;
+  }
+}
+
+.workspace-canvas {
+  background-color: var(--ms-bg);
+  background-image: radial-gradient(var(--ms-dot) 1.05px, transparent 1.05px);
+  background-size: 26px 26px;
+}
+
+.titlebar-drag {
+  -webkit-app-region: drag;
+}
+
+.titlebar-no-drag {
+  -webkit-app-region: no-drag;
+}
+
+.btn-primary {
+  background-color: var(--ms-primary);
+  color: var(--ms-primary-text);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.14);
+}
+
+.btn-primary:hover {
+  background-color: var(--ms-primary-hover);
+}
+
+@supports not (scrollbar-color: auto) {
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: var(--ms-scroll-thumb);
+    border-radius: 999px;
+  }
+}
+
+.note-scroll {
+  scrollbar-color: rgba(24, 24, 27, 0.22) transparent;
+}
+
+.note-scroll-dark {
+  scrollbar-color: rgba(255, 255, 255, 0.24) transparent;
+}
