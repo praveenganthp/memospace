@@ -26,7 +26,11 @@ jobs:
         run: npm ci
 
       - name: Typecheck & test
-        run: npm run typecheck && npm run test:db
+        env:
+          ELECTRON_RUN_AS_NODE: "1"
+        run: |
+          npm run typecheck
+          npx electron ./node_modules/vitest/vitest.mjs run
 
       - name: Build Linux installers (.AppImage & .deb)
         run: npm run build && npx electron-builder --linux AppImage deb --publish never
@@ -55,7 +59,11 @@ jobs:
         run: npm ci
 
       - name: Typecheck & test
-        run: npm run typecheck && npm run test:db
+        env:
+          ELECTRON_RUN_AS_NODE: "1"
+        run: |
+          npm run typecheck
+          npx electron ./node_modules/vitest/vitest.mjs run
 
       - name: Build Windows installers (Setup & Portable .exe)
         run: npm run build && npx electron-builder --win nsis portable --publish never
