@@ -113,6 +113,9 @@ export interface AppSettings {
   animationsEnabled: boolean;
   reducedMotion: ReducedMotionPreference;
   windowBounds: WindowBounds;
+  syncEnabled: boolean;
+  syncUrl: string;
+  syncEncrypt: boolean;
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -133,7 +136,21 @@ export const DEFAULT_SETTINGS: AppSettings = {
     height: 820,
     isMaximized: false,
   },
+  syncEnabled: false,
+  syncUrl: '',
+  syncEncrypt: true,
 };
+
+export interface SyncStatus {
+  enabled: boolean;
+  url: string;
+  encrypt: boolean;
+  hasPassphrase: boolean;
+  state: 'disabled' | 'idle' | 'syncing' | 'synced' | 'error';
+  lastSyncedAt: string | null;
+  lastError: string | null;
+  lastMergedCount: number;
+}
 
 export interface StorageInfo {
   dbPath: string;
@@ -229,6 +246,18 @@ export interface MemoSpaceAPI {
     onMaximizeChanged: (callback: (isMaximized: boolean) => void) => () => void;
     onFlushBeforeQuit: (callback: () => void) => () => void;
     confirmFlushComplete: () => void;
+  };
+  sync: {
+    getStatus: () => Promise<IpcResult<SyncStatus>>;
+    configure: (input: {
+      enabled: boolean;
+      url: string;
+      encrypt: boolean;
+      passphrase?: string;
+    }) => Promise<IpcResult<SyncStatus>>;
+    syncNow: () => Promise<IpcResult<SyncStatus>>;
+    testConnection: (url: string, passphrase?: string) => Promise<IpcResult<{ ok: boolean; configured: boolean }>>;
+    onSyncUpdated: (callback: (status: SyncStatus) => void) => () => void;
   };
 }
 

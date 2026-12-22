@@ -15,5 +15,5 @@
     "noUnusedParameters": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["electron/**/*.ts", "src/types/memospace.ts"]
+  "include": ["electron/**/*.ts", "src/types/memospace.ts", "src/utils/syncProtocol.ts"]
 }

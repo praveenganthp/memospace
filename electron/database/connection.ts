@@ -11,6 +11,16 @@ export function resolveDefaultDbPath(): string {
   if (process.env.MEMOSPACE_DB_PATH && process.env.MEMOSPACE_DB_PATH.trim().length > 0) {
     return path.resolve(process.env.MEMOSPACE_DB_PATH.trim());
   }
+  if (process.platform === 'win32') {
+    const appData =
+      process.env.APPDATA && process.env.APPDATA.trim().length > 0
+        ? process.env.APPDATA.trim()
+        : path.join(os.homedir(), 'AppData', 'Roaming');
+    return path.join(appData, 'MemoSpace', 'memospace.db');
+  }
+  if (process.platform === 'darwin') {
+    return path.join(os.homedir(), 'Library', 'Application Support', 'MemoSpace', 'memospace.db');
+  }
   const xdgDataHome = process.env.XDG_DATA_HOME;
   const baseDir =
     xdgDataHome && xdgDataHome.trim().length > 0

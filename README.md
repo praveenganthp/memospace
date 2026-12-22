@@ -6,14 +6,19 @@ No accounts. No cloud sync. No external API calls. All notes, themes, layouts, r
 
 ---
 
-## Download & Install (Linux x64)
+## Download & Install (Linux & Windows)
 
 Download the latest release from [GitHub Releases](https://github.com/praveenganthp/memospace/releases/latest):
+
+### Windows (`x64`)
+
+- **`MemoSpace-1.1.0-Setup.exe`** — Standard installer with desktop & Start Menu shortcuts.
+- **`MemoSpace-1.1.0-Portable.exe`** — Run anywhere with no installation.
 
 ### Debian / Ubuntu (`.deb`)
 
 ```bash
-sudo dpkg -i memospace_1.0.0_amd64.deb
+sudo dpkg -i memospace_1.1.0_amd64.deb
 sudo apt-get install -f   # only if dpkg reports missing dependencies
 ```
 
@@ -22,11 +27,32 @@ Launch from your application menu or run `memospace &`.
 ### Any Linux Distribution (`AppImage`)
 
 ```bash
-chmod +x MemoSpace-1.0.0.AppImage
-./MemoSpace-1.0.0.AppImage
+chmod +x MemoSpace-1.1.0.AppImage
+./MemoSpace-1.1.0.AppImage
 ```
 
 Verify downloads against the `SHA256SUMS.txt` file attached to each release.
+
+---
+
+## Optional Mobile Web App & Sync (Netlify Free Plan)
+
+MemoSpace stays **100% offline by default** — zero network requests leave your computer unless you explicitly enable Sync in **Settings → Sync**.
+
+To view and edit your sticky notes from your phone and sync edits back to your laptop automatically:
+
+1. Sign in to [Netlify](https://www.netlify.com/) (free plan) and choose **Add new site → Import from Git** → select `praveenganthp/memospace`.
+2. In **Site configuration → Environment variables**, add:
+   - Key: `MEMOSPACE_SYNC_SECRET`
+   - Value: your personal passphrase (at least 6 characters)
+3. Click **Deploy site**. Netlify reads `netlify.toml`, builds the mobile-responsive web app (`npm run build:web`), and provisions **Netlify Functions + Netlify Blobs** automatically (no extra database signup needed).
+4. Open your new `https://<site>.netlify.app` URL on your phone (and tap **Add to Home Screen** to install it as a PWA), enter your passphrase under **Sync**, and do the same in **Settings → Sync** on your laptop.
+
+### How Sync Security Works
+
+- Your raw passphrase **never** leaves your device — only a SHA-256 auth digest (`X-MemoSpace-Auth`) is sent over HTTPS.
+- With **End-to-End Encryption (AES-256-GCM)** enabled (on by default), every note is encrypted on-device before upload, so Netlify Blobs only stores ciphertext.
+- Merges use deterministic **last-write-wins** timestamps per note (including 24-hour trash tombstones) while preserving your desktop canvas positions and sizes when edits are made on mobile.
 
 ---
 
@@ -77,12 +103,13 @@ Verify downloads against the `SHA256SUMS.txt` file attached to each release.
 
 ---
 
-## Data Paths (Linux)
+## Data Paths
 
-| Purpose | Path |
+| OS / Purpose | Path |
 | --- | --- |
-| SQLite database | `~/.local/share/memospace/memospace.db` |
-| Autostart desktop entry | `~/.config/autostart/memospace.desktop` |
+| Linux SQLite database | `~/.local/share/memospace/memospace.db` |
+| Linux autostart desktop entry | `~/.config/autostart/memospace.desktop` |
+| Windows SQLite database | `%APPDATA%\MemoSpace\memospace.db` |
 
 ---
 
@@ -95,8 +122,10 @@ npm install
 npm run typecheck
 npm run test:db     # Run test suite inside the Electron runtime
 npm run build
+npm run build:web   # Build mobile PWA bundle for Netlify
 npm run start       # Launch locally
 npm run dist:linux  # Build .AppImage and .deb packages into release/
+npm run dist:win    # Build Windows Setup & Portable .exe (run on Windows or via CI)
 ```
 
 ---

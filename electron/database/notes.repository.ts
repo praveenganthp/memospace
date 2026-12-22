@@ -398,4 +398,83 @@ export class NotesRepository {
     tx(records);
     return { imported, skipped };
   }
+
+  /**
+   * Insert or update synced notes inside one transaction.
+   * Preserves exact remote timestamps so LWW sync stays deterministic.
+   */
+  upsertSyncedMany(records: NoteRecord[]): number {
+    if (records.length === 0) return 0;
+
+    const upsertStmt = this.db.prepare(
+      `INSERT INTO notes (
+        id, title, content, theme, category,
+        custom_background, custom_text_color, custom_opacity,
+        custom_border_radius, custom_shadow_intensity,
+        position_x, position_y, width, height, z_index,
+        is_pinned, created_at, updated_at, reminder_at,
+        reminder_notified_at, deleted_at, expires_at
+      ) VALUES (
+        @id, @title, @content, @theme, @category,
+        @custom_background, @custom_text_color, @custom_opacity,
+        @custom_border_radius, @custom_shadow_intensity,
+        @position_x, @position_y, @width, @height, @z_index,
+        @is_pinned, @created_at, @updated_at, @reminder_at,
+        @reminder_notified_at, @deleted_at, @expires_at
+      )
+      ON CONFLICT(id) DO UPDATE SET
+        title = excluded.title,
+        content = excluded.content,
+        theme = excluded.theme,
+        category = excluded.category,
+        custom_background = excluded.custom_background,
+        custom_text_color = excluded.custom_text_color,
+        custom_opacity = excluded.custom_opacity,
+        custom_border_radius = excluded.custom_border_radius,
+        custom_shadow_intensity = excluded.custom_shadow_intensity,
+        position_x = excluded.position_x,
+        position_y = excluded.position_y,
+        width = excluded.width,
+        height = excluded.height,
+        z_index = excluded.z_index,
+        is_pinned = excluded.is_pinned,
+        updated_at = excluded.updated_at,
+        reminder_at = excluded.reminder_at,
+        reminder_notified_at = excluded.reminder_notified_at,
+        deleted_at = excluded.deleted_at,
+        expires_at = excluded.expires_at`
+    );
+
+    const tx = this.db.transaction((items: NoteRecord[]) => {
+      for (const note of items) {
+        upsertStmt.run({
+          id: note.id,
+          title: note.title ?? '',
+          content: note.content ?? '',
+          theme: note.theme ?? 'classic-yellow',
+          category: note.category ?? 'general',
+          custom_background: note.customBackground ?? null,
+          custom_text_color: note.customTextColor ?? null,
+          custom_opacity: note.customOpacity ?? null,
+          custom_border_radius: note.customBorderRadius ?? null,
+          custom_shadow_intensity: note.customShadowIntensity ?? null,
+          position_x: note.positionX ?? 40,
+          position_y: note.positionY ?? 40,
+          width: note.width ?? 292,
+          height: note.height ?? 268,
+          z_index: note.zIndex ?? 1,
+          is_pinned: note.isPinned ? 1 : 0,
+          created_at: note.createdAt || new Date().toISOString(),
+          updated_at: note.updatedAt || new Date().toISOString(),
+          reminder_at: note.reminderAt ?? null,
+          reminder_notified_at: note.reminderNotifiedAt ?? null,
+          deleted_at: note.deletedAt ?? null,
+          expires_at: note.expiresAt ?? null,
+        });
+      }
+    });
+
+    tx(records);
+    return records.length;
+  }
 }

@@ -9,17 +9,18 @@ import {
   Laptop,
   Lock,
   Palette,
+  RefreshCw,
   ShieldCheck,
   Upload,
   X,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useMemoSpaceStore } from '../../stores/useMemoSpaceStore';
 import type { AppearanceMode, ReducedMotionPreference } from '../../types/memospace';
 import { NOTE_THEMES } from '../../utils/themes';
 import { formatBytes } from '../../utils/time';
 
-type SettingsTab = 'general' | 'appearance' | 'storage' | 'privacy';
+type SettingsTab = 'general' | 'appearance' | 'sync' | 'storage' | 'privacy';
 
 function ToggleRow({
   label,
@@ -68,16 +69,98 @@ export function SettingsModal() {
   const refreshStorageInfo = useMemoSpaceStore((s) => s.refreshStorageInfo);
   const addToast = useMemoSpaceStore((s) => s.addToast);
   const appVersion = useMemoSpaceStore((s) => s.appVersion);
+  const syncStatus = useMemoSpaceStore((s) => s.syncStatus);
+  const setSyncStatus = useMemoSpaceStore((s) => s.setSyncStatus);
+  const tab = useMemoSpaceStore((s) => s.settingsTab);
+  const setTab = useMemoSpaceStore((s) => s.setSettingsTab);
 
-  const [tab, setTab] = useState<SettingsTab>('general');
   const [busy, setBusy] = useState(false);
+  const [syncUrl, setSyncUrl] = useState(syncStatus?.url || settings.syncUrl || '');
+  const [syncPassphrase, setSyncPassphrase] = useState('');
+  const [syncEncrypt, setSyncEncrypt] = useState(syncStatus?.encrypt ?? settings.syncEncrypt ?? true);
+  const [syncTestMsg, setSyncTestMsg] = useState<string | null>(null);
+  const isWebMode = storageInfo?.platform === 'web';
+
+  useEffect(() => {
+    if (syncStatus?.url && !syncUrl) setSyncUrl(syncStatus.url);
+    if (isWebMode && !syncUrl) setSyncUrl(window.location.origin);
+  }, [syncStatus, syncUrl, isWebMode]);
 
   const tabs: Array<{ id: SettingsTab; label: string; icon: typeof Laptop }> = [
     { id: 'general', label: 'General', icon: Laptop },
     { id: 'appearance', label: 'Appearance', icon: Palette },
+    { id: 'sync', label: 'Sync', icon: RefreshCw },
     { id: 'storage', label: 'Storage', icon: Database },
     { id: 'privacy', label: 'Privacy', icon: ShieldCheck },
   ];
+
+  const handleTestSync = async () => {
+    setBusy(true);
+    setSyncTestMsg(null);
+    try {
+      const targetUrl = syncUrl.trim() || (isWebMode ? window.location.origin : '');
+      const res = await window.memoSpace.sync.testConnection(
+        targetUrl,
+        syncPassphrase.trim() || undefined
+      );
+      if (res.ok) {
+        setSyncTestMsg(
+          res.data.configured
+            ? 'Connected successfully.'
+            : 'Reachable, but MEMOSPACE_SYNC_SECRET is not set on Netlify yet.'
+        );
+      } else {
+        setSyncTestMsg(res.error.message);
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleSaveAndSync = async (enabled: boolean) => {
+    setBusy(true);
+    setSyncTestMsg(null);
+    try {
+      const targetUrl = syncUrl.trim() || (isWebMode ? window.location.origin : '');
+      const res = await window.memoSpace.sync.configure({
+        enabled,
+        url: targetUrl,
+        encrypt: syncEncrypt,
+        passphrase: enabled ? syncPassphrase.trim() || undefined : '',
+      });
+      if (res.ok) {
+        setSyncStatus(res.data);
+        setSyncPassphrase('');
+        await refreshNotes();
+        addToast({
+          message: enabled ? 'Sync enabled and saved.' : 'Sync disabled — local-only mode active.',
+          tone: 'success',
+        });
+      } else {
+        addToast({ message: `Sync error: ${res.error.message}`, tone: 'error' });
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleSyncNow = async () => {
+    setBusy(true);
+    try {
+      const res = await window.memoSpace.sync.syncNow();
+      if (res.ok) {
+        setSyncStatus(res.data);
+        await refreshNotes();
+        if (res.data.state === 'error') {
+          addToast({ message: `Sync failed: ${res.data.lastError}`, tone: 'error' });
+        } else {
+          addToast({ message: 'Notes synced.', tone: 'success' });
+        }
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const handleExport = async () => {
     setBusy(true);
@@ -176,12 +259,14 @@ export function SettingsModal() {
         exit={{ opacity: 0, scale: 0.96, y: 8 }}
         transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
         onClick={(e) => e.stopPropagation()}
-        className="flex h-[540px] w-full max-w-[700px] overflow-hidden rounded-2xl border border-[var(--ms-border-strong)] bg-[var(--ms-surface)] text-[var(--ms-text)] shadow-2xl"
+        className="flex h-[85vh] max-h-[580px] w-full max-w-[720px] flex-col overflow-hidden rounded-2xl border border-[var(--ms-border-strong)] bg-[var(--ms-surface)] text-[var(--ms-text)] shadow-2xl sm:h-[560px] sm:flex-row"
       >
         {/* Sidebar tabs */}
-        <aside className="flex w-44 shrink-0 flex-col border-r border-[var(--ms-border)] bg-black/[0.02] p-3 dark:bg-white/[0.02]">
-          <h2 className="px-2.5 pb-3 pt-1 text-sm font-semibold tracking-tight">Settings</h2>
-          <nav className="flex flex-1 flex-col gap-1">
+        <aside className="flex shrink-0 flex-row items-center gap-1 overflow-x-auto border-b border-[var(--ms-border)] bg-black/[0.02] p-2 dark:bg-white/[0.02] sm:w-44 sm:flex-col sm:items-stretch sm:border-b-0 sm:border-r sm:p-3">
+          <h2 className="hidden px-2.5 pb-3 pt-1 text-sm font-semibold tracking-tight sm:block">
+            Settings
+          </h2>
+          <nav className="flex flex-1 flex-row gap-1 sm:flex-col">
             {tabs.map((item) => {
               const Icon = item.icon;
               const active = tab === item.id;
@@ -202,7 +287,7 @@ export function SettingsModal() {
               );
             })}
           </nav>
-          <div className="px-2.5 pt-2 text-[10px] text-[var(--ms-text-muted)]">
+          <div className="hidden px-2.5 pt-2 text-[10px] text-[var(--ms-text-muted)] sm:block">
             MemoSpace v{appVersion}
             <br />
             100% Local-First
@@ -377,6 +462,132 @@ export function SettingsModal() {
               </div>
             )}
 
+            {tab === 'sync' && (
+              <div className="space-y-4">
+                <div className="rounded-xl border border-[var(--ms-border)] bg-[var(--ms-surface-subtle)] p-3.5 text-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-semibold">Optional Netlify Sync (Off by default)</span>
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                        syncStatus?.state === 'synced'
+                          ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+                          : syncStatus?.state === 'error'
+                          ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400'
+                          : 'bg-black/8 text-[var(--ms-text-muted)] dark:bg-white/10'
+                      }`}
+                    >
+                      {syncStatus?.state ?? 'disabled'}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-[11px] leading-relaxed text-[var(--ms-text-muted)]">
+                    Deploy MemoSpace on Netlify&apos;s free plan to view and edit notes on your phone.
+                    Your laptop pulls mobile edits automatically when opened.
+                  </p>
+                  {syncStatus?.lastSyncedAt && (
+                    <div className="mt-2 text-[10.5px] text-[var(--ms-text-muted)]">
+                      Last synced: {new Date(syncStatus.lastSyncedAt).toLocaleString()}
+                    </div>
+                  )}
+                  {syncStatus?.lastError && (
+                    <div className="mt-2 text-[10.5px] text-rose-600 dark:text-rose-400">
+                      {syncStatus.lastError}
+                    </div>
+                  )}
+                </div>
+
+                <label className="block text-xs">
+                  <span className="font-medium">Netlify Site URL</span>
+                  <input
+                    type="url"
+                    value={syncUrl}
+                    onChange={(e) => setSyncUrl(e.target.value)}
+                    placeholder="https://your-memospace.netlify.app"
+                    className="mt-1 w-full rounded-lg border border-[var(--ms-border-strong)] bg-[var(--ms-surface)] px-3 py-2 text-xs"
+                  />
+                </label>
+
+                <label className="block text-xs">
+                  <span className="font-medium">
+                    Sync Passphrase{' '}
+                    {syncStatus?.hasPassphrase && (
+                      <span className="text-[11px] font-normal text-emerald-600 dark:text-emerald-400">
+                        (saved — leave blank to keep)
+                      </span>
+                    )}
+                  </span>
+                  <input
+                    type="password"
+                    value={syncPassphrase}
+                    onChange={(e) => setSyncPassphrase(e.target.value)}
+                    placeholder="Matches MEMOSPACE_SYNC_SECRET on Netlify"
+                    className="mt-1 w-full rounded-lg border border-[var(--ms-border-strong)] bg-[var(--ms-surface)] px-3 py-2 text-xs"
+                  />
+                </label>
+
+                <ToggleRow
+                  label="End-to-End Encryption (AES-256-GCM)"
+                  description="Encrypt every note on your device before uploading. Netlify Blobs only stores ciphertext."
+                  checked={syncEncrypt}
+                  onChange={setSyncEncrypt}
+                />
+
+                {syncTestMsg && (
+                  <div className="rounded-lg border border-[var(--ms-border)] bg-[var(--ms-surface-subtle)] px-3 py-2 text-[11px] text-[var(--ms-text)]">
+                    {syncTestMsg}
+                  </div>
+                )}
+
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void handleTestSync()}
+                    className="rounded-lg border border-[var(--ms-border-strong)] px-3 py-1.5 text-xs font-medium transition hover:bg-black/5 disabled:opacity-50 dark:hover:bg-white/6"
+                  >
+                    Test Connection
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void handleSaveAndSync(true)}
+                    className="btn-primary rounded-lg px-3.5 py-1.5 text-xs font-semibold transition disabled:opacity-50"
+                  >
+                    Save & Enable Sync
+                  </button>
+                  {syncStatus?.enabled && (
+                    <>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => void handleSyncNow()}
+                        className="rounded-lg border border-[var(--ms-border-strong)] px-3 py-1.5 text-xs font-medium transition hover:bg-black/5 disabled:opacity-50 dark:hover:bg-white/6"
+                      >
+                        Sync Now
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => void handleSaveAndSync(false)}
+                        className="rounded-lg px-3 py-1.5 text-xs font-medium text-rose-600 transition hover:bg-rose-500/10 dark:text-rose-400"
+                      >
+                        Disable Sync
+                      </button>
+                    </>
+                  )}
+                </div>
+
+                <div className="border-t border-[var(--ms-border)] pt-3 text-[11px] leading-relaxed text-[var(--ms-text-muted)]">
+                  <div className="mb-1 font-semibold text-[var(--ms-text)]">Quick Netlify Free Setup</div>
+                  <ol className="list-decimal space-y-1 pl-4">
+                    <li>On Netlify, choose <strong>Add new site → Import from Git</strong> and select <code>praveenganthp/memospace</code>.</li>
+                    <li>In <strong>Site configuration → Environment variables</strong>, add <code>MEMOSPACE_SYNC_SECRET</code> (6+ chars).</li>
+                    <li>Deploy (Netlify auto-reads <code>netlify.toml</code>, Functions &amp; Blobs).</li>
+                    <li>Enter your Netlify URL and passphrase here on your laptop and on your phone browser.</li>
+                  </ol>
+                </div>
+              </div>
+            )}
+
             {tab === 'storage' && (
               <div className="space-y-4">
                 <div className="rounded-xl border border-[var(--ms-border)] bg-black/[0.02] p-3.5 dark:bg-white/[0.02]">
@@ -487,7 +698,8 @@ export function SettingsModal() {
                   </div>
                   <p className="mt-1.5 text-xs leading-relaxed text-[var(--ms-text-muted)]">
                     All your sticky notes, themes, reminders, and settings stay strictly on your local computer inside SQLite.
-                    External HTTP/WebSocket requests are blocked at the Electron session level and by a strict Content Security Policy (<code className="font-mono text-[10.5px]">connect-src 'none'</code>).
+                    By default, external HTTP/WebSocket requests are blocked at the Electron session level and by a strict Content Security Policy (<code className="font-mono text-[10.5px]">connect-src 'none'</code>).
+                    If you explicitly turn on optional Netlify Sync in the Sync tab, encrypted note blobs sync only with your own Netlify site from the main process.
                   </p>
                 </div>
 

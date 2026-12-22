@@ -7,6 +7,7 @@ import {
   type NoteRecord,
   type NoteThemeId,
   type StorageInfo,
+  type SyncStatus,
   type UpdateNoteInput,
 } from '../types/memospace';
 import { pickNextDistinctTheme } from '../utils/themes';
@@ -54,13 +55,17 @@ interface MemoSpaceState {
   toasts: ToastItem[];
   lastDeletedNote: NoteRecord | null;
   appVersion: string;
+  syncStatus: SyncStatus | null;
+  settingsTab: 'general' | 'appearance' | 'sync' | 'storage' | 'privacy';
 
   // Actions
   initialize: () => Promise<void>;
   refreshNotes: () => Promise<void>;
   refreshStorageInfo: () => Promise<void>;
   setActiveView: (view: WorkspaceView) => void;
-  setSettingsOpen: (open: boolean) => void;
+  setSettingsOpen: (open: boolean, tab?: 'general' | 'appearance' | 'sync' | 'storage' | 'privacy') => void;
+  setSettingsTab: (tab: 'general' | 'appearance' | 'sync' | 'storage' | 'privacy') => void;
+  setSyncStatus: (status: SyncStatus) => void;
   setSelectedNoteId: (id: string | null) => void;
   highlightNote: (id: string) => void;
   setSearchQuery: (query: string) => void;
@@ -125,18 +130,21 @@ export const useMemoSpaceStore = create<MemoSpaceState>((set, get) => ({
   undoStack: [],
   toasts: [],
   lastDeletedNote: null,
-  appVersion: '1.0.0',
+  appVersion: '1.1.0',
+  syncStatus: null,
+  settingsTab: 'general',
 
   initialize: async () => {
     set({ isLoading: true });
     try {
-      const [activeRes, trashedRes, settingsRes, storageRes, maxRes, verRes] = await Promise.all([
+      const [activeRes, trashedRes, settingsRes, storageRes, maxRes, verRes, syncRes] = await Promise.all([
         window.memoSpace.notes.listActive(),
         window.memoSpace.notes.listTrashed(),
         window.memoSpace.settings.getAll(),
         window.memoSpace.settings.getStorageInfo(),
         window.memoSpace.system.isMaximized(),
         window.memoSpace.system.getAppVersion(),
+        window.memoSpace.sync.getStatus(),
       ]);
 
       set({
@@ -145,7 +153,8 @@ export const useMemoSpaceStore = create<MemoSpaceState>((set, get) => ({
         settings: settingsRes.ok ? settingsRes.data : DEFAULT_SETTINGS,
         storageInfo: storageRes.ok ? storageRes.data : null,
         isMaximized: maxRes.ok ? maxRes.data : false,
-        appVersion: verRes.ok ? verRes.data : '1.0.0',
+        appVersion: verRes.ok ? verRes.data : '1.1.0',
+        syncStatus: syncRes.ok ? syncRes.data : null,
         saveStatus: activeRes.ok ? 'saved' : 'error',
         saveErrorMessage: activeRes.ok ? null : activeRes.error.message,
         isLoading: false,
@@ -178,10 +187,15 @@ export const useMemoSpaceStore = create<MemoSpaceState>((set, get) => ({
   },
 
   setActiveView: (view) => set({ activeView: view }),
-  setSettingsOpen: (open) => {
-    set({ isSettingsOpen: open });
+  setSettingsOpen: (open, tab) => {
+    set((state) => ({
+      isSettingsOpen: open,
+      settingsTab: tab ?? state.settingsTab,
+    }));
     if (open) void get().refreshStorageInfo();
   },
+  setSettingsTab: (tab) => set({ settingsTab: tab }),
+  setSyncStatus: (syncStatus) => set({ syncStatus }),
   setSelectedNoteId: (id) => set({ selectedNoteId: id }),
 
   highlightNote: (id) => {

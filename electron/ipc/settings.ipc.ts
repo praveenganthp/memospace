@@ -45,6 +45,9 @@ const settingsPatchSchema = z
         isMaximized: z.boolean().optional(),
       })
       .optional(),
+    syncEnabled: z.boolean().optional(),
+    syncUrl: z.string().max(500).optional(),
+    syncEncrypt: z.boolean().optional(),
   })
   .strict();
 

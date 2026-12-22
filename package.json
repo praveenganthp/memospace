@@ -1,6 +1,6 @@
 {
   "name": "memospace",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "MemoSpace — Local-first offline desktop sticky notes",
   "homepage": "https://memospace.local",
   "desktopName": "memospace.desktop",
@@ -21,7 +21,9 @@
     "test": "vitest run",
     "test:db": "ELECTRON_RUN_AS_NODE=1 electron ./node_modules/vitest/vitest.mjs run",
     "pack:linux": "npm run build && electron-builder --linux dir",
-    "dist:linux": "npm run build && electron-builder --linux AppImage deb"
+    "dist:linux": "npm run build && electron-builder --linux AppImage deb",
+    "dist:win": "npm run build && electron-builder --win nsis portable",
+    "build:web": "vite build --mode web"
   },
   "dependencies": {
     "better-sqlite3": "^13.2.0",
@@ -34,6 +36,8 @@
     "zustand": "^5.1.0"
   },
   "devDependencies": {
+    "@netlify/blobs": "^11.1.15",
+    "@netlify/functions": "^7.1.1",
     "@tailwindcss/vite": "^4.3.5",
     "@types/better-sqlite3": "^9.6.0",
     "@types/node": "^22.0.0",
@@ -74,11 +78,15 @@
       "target": [
         {
           "target": "AppImage",
-          "arch": ["x64"]
+          "arch": [
+            "x64"
+          ]
         },
         {
           "target": "deb",
-          "arch": ["x64"]
+          "arch": [
+            "x64"
+          ]
         }
       ],
       "icon": "build/icons",
@@ -87,6 +95,34 @@
       "syncDesktopName": true,
       "synopsis": "Local-first offline desktop sticky notes",
       "description": "A private, 100% offline desktop sticky-notes application with SQLite persistence, themes, reminders, and 24-hour trash recovery."
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "artifactName": "MemoSpace-${version}-Setup.${ext}"
+    },
+    "portable": {
+      "artifactName": "MemoSpace-${version}-Portable.${ext}"
     }
   }
 }

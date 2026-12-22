@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { getDatabase } from '../database/connection';
 import { NotesRepository } from '../database/notes.repository';
 import { AutosaveService } from '../services/autosave.service';
+import { SyncService } from '../services/sync.service';
 import { fail, handleIpc } from './result';
 
 const themeSchema = z.enum([
@@ -89,8 +90,12 @@ const updateNoteSchema = z.object({
 
 const idSchema = z.string().min(1).max(128);
 
-export function registerNotesIpc(autosave: AutosaveService): void {
+export function registerNotesIpc(autosave: AutosaveService, syncService?: SyncService): void {
   const repo = () => new NotesRepository(getDatabase());
+  const notifyChange = () => {
+    autosave.checkpointSoon();
+    syncService?.scheduleSyncSoon();
+  };
 
   ipcMain.handle('notes:listActive', () => handleIpc(() => repo().listActive()));
   ipcMain.handle('notes:listTrashed', () => handleIpc(() => repo().listTrashed()));
@@ -99,7 +104,7 @@ export function registerNotesIpc(autosave: AutosaveService): void {
     handleIpc(() => {
       const input = createNoteSchema.parse(rawInput);
       const created = repo().create(input);
-      autosave.checkpointSoon();
+      notifyChange();
       return created;
     })
   );
@@ -111,7 +116,7 @@ export function registerNotesIpc(autosave: AutosaveService): void {
       if (!updated) {
         throw new Error(`Note not found: ${input.id}`);
       }
-      autosave.checkpointSoon();
+      notifyChange();
       return updated;
     })
   );
@@ -123,7 +128,7 @@ export function registerNotesIpc(autosave: AutosaveService): void {
       if (!deleted) {
         throw new Error(`Note not found: ${id}`);
       }
-      autosave.checkpointSoon();
+      notifyChange();
       return deleted;
     })
   );
@@ -135,7 +140,7 @@ export function registerNotesIpc(autosave: AutosaveService): void {
       if (!restored) {
         throw new Error(`Note not found: ${id}`);
       }
-      autosave.checkpointSoon();
+      notifyChange();
       return restored;
     })
   );
@@ -147,7 +152,7 @@ export function registerNotesIpc(autosave: AutosaveService): void {
       if (!removed) {
         return fail('NOT_FOUND', `Note not found: ${id}`);
       }
-      autosave.checkpointSoon();
+      notifyChange();
       return { ok: true, data: { id } };
     } catch (err) {
       return fail('DATABASE_ERROR', err instanceof Error ? err.message : 'Delete failed');
@@ -157,7 +162,7 @@ export function registerNotesIpc(autosave: AutosaveService): void {
   ipcMain.handle('notes:emptyTrash', () =>
     handleIpc(() => {
       const removedCount = repo().emptyTrash();
-      autosave.checkpointSoon();
+      notifyChange();
       return { removedCount };
     })
   );

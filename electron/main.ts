@@ -6,14 +6,22 @@ import { NotesRepository } from './database/notes.repository';
 import { SettingsRepository } from './database/settings.repository';
 import { registerNotesIpc } from './ipc/notes.ipc';
 import { registerSettingsIpc } from './ipc/settings.ipc';
+import { registerSyncIpc } from './ipc/sync.ipc';
 import { registerSystemIpc } from './ipc/system.ipc';
 import { AutosaveService } from './services/autosave.service';
 import { AutostartService } from './services/autostart.service';
 import { BackupService } from './services/backup.service';
 import { ReminderService } from './services/reminder.service';
+import { SyncService } from './services/sync.service';
 import { TrashCleanupService } from './services/trash-cleanup.service';
 import { TrayService } from './services/tray.service';
-import type { AppSettings, NoteRecord, TrashCleanupResult, TrayAction } from '../src/types/memospace';
+import type {
+  AppSettings,
+  NoteRecord,
+  SyncStatus,
+  TrashCleanupResult,
+  TrayAction,
+} from '../src/types/memospace';
 
 app.setName('MemoSpace');
 
@@ -27,6 +35,7 @@ let mainWindow: BrowserWindow | null = null;
 let trayService: TrayService | null = null;
 let trashCleanupService: TrashCleanupService | null = null;
 let reminderService: ReminderService | null = null;
+let syncService: SyncService | null = null;
 const autosaveService = new AutosaveService();
 const autostartService = new AutostartService();
 const backupService = new BackupService();
@@ -137,6 +146,7 @@ async function initiateQuit(): Promise<void> {
   saveWindowBounds();
   trashCleanupService?.stop();
   reminderService?.stop();
+  syncService?.stop();
   trayService?.destroy();
   autosaveService.shutdown();
   app.quit();
@@ -299,8 +309,14 @@ app.whenReady().then(() => {
     }
   );
 
+  // Start opt-in Netlify sync service (does nothing unless user enables Sync in Settings)
+  syncService = new SyncService((status: SyncStatus) => {
+    sendToRenderer('sync:updated', status);
+  });
+
   // Register IPC handlers
-  registerNotesIpc(autosaveService);
+  registerNotesIpc(autosaveService, syncService);
+  registerSyncIpc(syncService);
   registerSettingsIpc(autostartService, appIconPath, (settings, patch) => {
     if (patch.alwaysOnTop !== undefined && mainWindow) {
       mainWindow.setAlwaysOnTop(settings.alwaysOnTop);
@@ -324,6 +340,7 @@ app.whenReady().then(() => {
 
   trashCleanupService.start();
   reminderService.start();
+  syncService.startBackgroundLoop();
 
   // Create main desktop window
   createMainWindow();

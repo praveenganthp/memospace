@@ -4,6 +4,7 @@ import type {
   CreateNoteInput,
   MemoSpaceAPI,
   NoteRecord,
+  SyncStatus,
   TrashCleanupResult,
   TrayAction,
   UpdateNoteInput,
@@ -67,6 +68,14 @@ const api: MemoSpaceAPI = {
     confirmFlushComplete: () => {
       ipcRenderer.send('system:flushComplete');
     },
+  },
+  sync: {
+    getStatus: () => ipcRenderer.invoke('sync:getStatus'),
+    configure: (input) => ipcRenderer.invoke('sync:configure', input),
+    syncNow: () => ipcRenderer.invoke('sync:syncNow'),
+    testConnection: (url, passphrase) => ipcRenderer.invoke('sync:testConnection', url, passphrase),
+    onSyncUpdated: (callback: (status: SyncStatus) => void) =>
+      subscribe<SyncStatus>('sync:updated', callback),
   },
 };
 

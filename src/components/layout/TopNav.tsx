@@ -8,6 +8,7 @@ import {
   Minus,
   Palette,
   Plus,
+  RefreshCw,
   Search,
   Settings,
   Square,
@@ -41,6 +42,9 @@ export function TopNav({ searchInputRef }: TopNavProps) {
   const autoRotateNoteTheme = useMemoSpaceStore((s) => s.settings.autoRotateNoteTheme);
   const updateSettings = useMemoSpaceStore((s) => s.updateSettings);
   const animationsEnabled = useMemoSpaceStore((s) => s.settings.animationsEnabled);
+  const syncStatus = useMemoSpaceStore((s) => s.syncStatus);
+  const storagePlatform = useMemoSpaceStore((s) => s.storageInfo?.platform);
+  const isWebMode = storagePlatform === 'web';
 
   const [themeMenuOpen, setThemeMenuOpen] = useState(false);
   const themeMenuRef = useRef<HTMLDivElement>(null);
@@ -266,6 +270,39 @@ export function TopNav({ searchInputRef }: TopNavProps) {
           )}
         </button>
 
+        {/* Sync button */}
+        <button
+          type="button"
+          onClick={() => {
+            if (syncStatus?.enabled && syncStatus.hasPassphrase) {
+              void window.memoSpace.sync.syncNow();
+            } else {
+              setSettingsOpen(true, 'sync');
+            }
+          }}
+          className="relative flex h-8 w-8 items-center justify-center rounded-lg text-[var(--ms-text-muted)] transition hover:bg-black/5 hover:text-[var(--ms-text)] dark:hover:bg-white/8"
+          title={
+            syncStatus?.state === 'synced'
+              ? `Synced${syncStatus.lastSyncedAt ? ` (${new Date(syncStatus.lastSyncedAt).toLocaleTimeString()})` : ''}`
+              : syncStatus?.state === 'error'
+              ? `Sync error: ${syncStatus.lastError ?? 'Check Settings → Sync'}`
+              : syncStatus?.enabled
+              ? 'Sync now'
+              : 'Optional Netlify Sync (off)'
+          }
+          aria-label="Sync notes"
+        >
+          <RefreshCw
+            className={`h-3.5 w-3.5 ${syncStatus?.state === 'syncing' ? 'animate-spin' : ''}`}
+          />
+          {syncStatus?.state === 'synced' && (
+            <span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-emerald-500" />
+          )}
+          {syncStatus?.state === 'error' && (
+            <span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-rose-500" />
+          )}
+        </button>
+
         {/* Settings button */}
         <button
           type="button"
@@ -288,43 +325,46 @@ export function TopNav({ searchInputRef }: TopNavProps) {
           <span className="hidden sm:inline">New Note</span>
         </button>
 
-        {/* Divider */}
-        <div className="mx-1.5 h-5 w-px bg-[var(--ms-border-strong)]" />
+        {/* Window Controls (Desktop only) */}
+        {!isWebMode && (
+          <>
+            <div className="mx-1.5 h-5 w-px bg-[var(--ms-border-strong)]" />
 
-        {/* Window Controls */}
-        <div className="flex items-center gap-0.5">
-          <button
-            type="button"
-            onClick={() => void window.memoSpace.system.minimizeWindow()}
-            className="flex h-7 w-7 items-center justify-center rounded-md text-[var(--ms-text-muted)] transition hover:bg-black/8 hover:text-[var(--ms-text)] dark:hover:bg-white/10"
-            title="Minimize"
-            aria-label="Minimize window"
-          >
-            <Minus className="h-3.5 w-3.5" />
-          </button>
-          <button
-            type="button"
-            onClick={() => void window.memoSpace.system.toggleMaximizeWindow()}
-            className="flex h-7 w-7 items-center justify-center rounded-md text-[var(--ms-text-muted)] transition hover:bg-black/8 hover:text-[var(--ms-text)] dark:hover:bg-white/10"
-            title={isMaximized ? 'Restore' : 'Maximize'}
-            aria-label={isMaximized ? 'Restore window' : 'Maximize window'}
-          >
-            {isMaximized ? (
-              <Square className="h-3 w-3" />
-            ) : (
-              <Maximize2 className="h-3 w-3" />
-            )}
-          </button>
-          <button
-            type="button"
-            onClick={() => void window.memoSpace.system.closeWindow()}
-            className="flex h-7 w-7 items-center justify-center rounded-md text-[var(--ms-text-muted)] transition hover:bg-rose-500 hover:text-white"
-            title="Close"
-            aria-label="Close window"
-          >
-            <X className="h-3.5 w-3.5" />
-          </button>
-        </div>
+            <div className="flex items-center gap-0.5">
+              <button
+                type="button"
+                onClick={() => void window.memoSpace.system.minimizeWindow()}
+                className="flex h-7 w-7 items-center justify-center rounded-md text-[var(--ms-text-muted)] transition hover:bg-black/8 hover:text-[var(--ms-text)] dark:hover:bg-white/10"
+                title="Minimize"
+                aria-label="Minimize window"
+              >
+                <Minus className="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => void window.memoSpace.system.toggleMaximizeWindow()}
+                className="flex h-7 w-7 items-center justify-center rounded-md text-[var(--ms-text-muted)] transition hover:bg-black/8 hover:text-[var(--ms-text)] dark:hover:bg-white/10"
+                title={isMaximized ? 'Restore' : 'Maximize'}
+                aria-label={isMaximized ? 'Restore window' : 'Maximize window'}
+              >
+                {isMaximized ? (
+                  <Square className="h-3 w-3" />
+                ) : (
+                  <Maximize2 className="h-3 w-3" />
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => void window.memoSpace.system.closeWindow()}
+                className="flex h-7 w-7 items-center justify-center rounded-md text-[var(--ms-text-muted)] transition hover:bg-rose-500 hover:text-white"
+                title="Close"
+                aria-label="Close window"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          </>
+        )}
       </div>
     </header>
   );

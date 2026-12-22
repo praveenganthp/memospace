@@ -21,9 +21,10 @@ import { ReminderPopover } from './ReminderPopover';
 interface StickyNoteCardProps {
   note: NoteRecord;
   now: Date;
+  mobileLayout?: boolean;
 }
 
-export function StickyNoteCard({ note, now }: StickyNoteCardProps) {
+export function StickyNoteCard({ note, now, mobileLayout = false }: StickyNoteCardProps) {
   const selectedNoteId = useMemoSpaceStore((s) => s.selectedNoteId);
   const highlightedNoteId = useMemoSpaceStore((s) => s.highlightedNoteId);
   const animationsEnabled = useMemoSpaceStore((s) => s.settings.animationsEnabled);
@@ -83,7 +84,7 @@ export function StickyNoteCard({ note, now }: StickyNoteCardProps) {
 
   // Smooth pointer-based drag
   const handleStartDrag = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (e.button !== 0) return;
+    if (mobileLayout || e.button !== 0) return;
     const target = e.target as HTMLElement;
     if (target.closest('button') || target.closest('input') || target.closest('textarea')) return;
 
@@ -188,12 +189,20 @@ export function StickyNoteCard({ note, now }: StickyNoteCardProps) {
         onMouseDown={() => bringToFront(note.id)}
         data-note-id={note.id}
         style={{
-          position: 'absolute',
-          left: x,
-          top: y,
-          width,
-          height,
-          zIndex: dragging || resizing ? 1500 : note.zIndex + (note.isPinned ? 50 : 0),
+          ...(mobileLayout
+            ? {
+                position: 'relative' as const,
+                width: '100%',
+                minHeight: '200px',
+              }
+            : {
+                position: 'absolute' as const,
+                left: x,
+                top: y,
+                width,
+                height,
+                zIndex: dragging || resizing ? 1500 : note.zIndex + (note.isPinned ? 50 : 0),
+              }),
           background: effectiveBg,
           color: effectiveText,
           borderRadius: `${effectiveRadius}px`,
@@ -227,7 +236,7 @@ export function StickyNoteCard({ note, now }: StickyNoteCardProps) {
             borderBottom: `1px solid ${theme.headerBorder}`,
           }}
           className={`flex h-9 shrink-0 items-center justify-between gap-1 px-2.5 ${
-            dragging ? 'cursor-grabbing' : 'cursor-grab'
+            mobileLayout ? '' : dragging ? 'cursor-grabbing' : 'cursor-grab'
           }`}
         >
           {/* Left: Pinned indicator & Category */}
@@ -273,7 +282,9 @@ export function StickyNoteCard({ note, now }: StickyNoteCardProps) {
           {/* Right: Action icons revealed smoothly on hover/focus */}
           <div
             className={`flex items-center gap-0.5 transition-opacity duration-150 ${
-              hovered || isSelected || menuOpen ? 'opacity-100' : 'opacity-0 group-focus-within:opacity-100'
+              mobileLayout || hovered || isSelected || menuOpen
+                ? 'opacity-100'
+                : 'opacity-0 group-focus-within:opacity-100'
             }`}
           >
             {!note.isPinned && (
@@ -488,17 +499,19 @@ export function StickyNoteCard({ note, now }: StickyNoteCardProps) {
           )}
         </div>
 
-        {/* Bottom-right corner resize handle */}
-        <div
-          onPointerDown={handleStartResize}
-          className="absolute bottom-0 right-0 flex h-5 w-5 cursor-nwse-resize items-end justify-end p-1 opacity-0 transition-opacity group-hover:opacity-65 hover:!opacity-100"
-          title="Drag to resize"
-          aria-label="Resize note"
-        >
-          <svg width="9" height="9" viewBox="0 0 9 9" fill="none" style={{ color: effectiveMuted }}>
-            <path d="M8 1L1 8M8 4.5L4.5 8M8 8L8 8" stroke="currentColor" strokeWidth="1.25" strokeLinecap="round" />
-          </svg>
-        </div>
+        {/* Bottom-right corner resize handle (desktop canvas only) */}
+        {!mobileLayout && (
+          <div
+            onPointerDown={handleStartResize}
+            className="absolute bottom-0 right-0 flex h-5 w-5 cursor-nwse-resize items-end justify-end p-1 opacity-0 transition-opacity group-hover:opacity-65 hover:!opacity-100"
+            title="Drag to resize"
+            aria-label="Resize note"
+          >
+            <svg width="9" height="9" viewBox="0 0 9 9" fill="none" style={{ color: effectiveMuted }}>
+              <path d="M8 1L1 8M8 4.5L4.5 8M8 8L8 8" stroke="currentColor" strokeWidth="1.25" strokeLinecap="round" />
+            </svg>
+          </div>
+        )}
       </motion.article>
 
       {/* Portaled-feeling fixed modals/popovers */}

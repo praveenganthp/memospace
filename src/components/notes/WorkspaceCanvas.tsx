@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { Plus, StickyNote } from 'lucide-react';
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useMemoSpaceStore } from '../../stores/useMemoSpaceStore';
 import type { NoteRecord } from '../../types/memospace';
 import { useNow } from '../layout/DesktopClock';
@@ -20,6 +20,17 @@ export function WorkspaceCanvas({ notes, totalActiveCount, hasActiveFilter }: Wo
   const setCategoryFilter = useMemoSpaceStore((s) => s.setCategoryFilter);
   const setThemeFilter = useMemoSpaceStore((s) => s.setThemeFilter);
   const now = useNow(20_000);
+  const [isMobileLayout, setIsMobileLayout] = useState(
+    () => typeof window !== 'undefined' && window.innerWidth <= 768
+  );
+
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 768px)');
+    const update = () => setIsMobileLayout(mq.matches);
+    update();
+    mq.addEventListener('change', update);
+    return () => mq.removeEventListener('change', update);
+  }, []);
 
   // Compute scrollable canvas bounds so dragged/resized notes are never clipped
   const canvasBounds = useMemo(() => {
@@ -96,6 +107,17 @@ export function WorkspaceCanvas({ notes, totalActiveCount, hasActiveFilter }: Wo
               </>
             )}
           </motion.div>
+        </div>
+      ) : isMobileLayout ? (
+        <div
+          onClick={handleCanvasClick}
+          className="grid min-h-full grid-cols-1 gap-3.5 p-3.5 pb-20 sm:grid-cols-2"
+        >
+          <AnimatePresence>
+            {notes.map((note) => (
+              <StickyNoteCard key={note.id} note={note} now={now} mobileLayout />
+            ))}
+          </AnimatePresence>
         </div>
       ) : (
         <div
